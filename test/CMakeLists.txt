@@ -17,6 +17,7 @@ set(ANYRPC_CPP_TESTS
     testMethodMap.cpp
     testHttpHeader.cpp
     testServer.cpp
+    testPartialWrite.cpp
 )
 
 if (BUILD_PROTOCOL_JSON)

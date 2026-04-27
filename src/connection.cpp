@@ -312,16 +312,19 @@ bool Connection::WriteResponse()
     while (headerBytesWritten_ < header_.Length())
     {
         const char* buffer = header_.GetBuffer(resultBytesWritten_,bytesToSend);
-        if (!socket_.Send(buffer, bytesToSend, bytesWritten))
+        socket_.Send(buffer, bytesToSend, bytesWritten);
+        headerBytesWritten_ += bytesWritten;
+
+        if (socket_.FatalError())
         {
             log_fatal("header write error " << socket_.GetLastError());
             Initialize();
             return false;
         }
-        headerBytesWritten_ += bytesWritten;
-
-        if (bytesToSend < bytesWritten)
-            // not all of the data was written, need to wait until writable again
+        if (bytesWritten < bytesToSend)
+            // partial write -- the kernel send buffer is full. Stay in
+            // WRITE_RESPONSE state so the server's select loop calls us
+            // again when the socket becomes writable.
             return true;
     }
 
@@ -329,16 +332,19 @@ bool Connection::WriteResponse()
     while (resultBytesWritten_ < response_.Length())
     {
         const char* buffer = response_.GetBuffer(resultBytesWritten_,bytesToSend);
-        if (!socket_.Send(buffer, bytesToSend, bytesWritten))
+        socket_.Send(buffer, bytesToSend, bytesWritten);
+        resultBytesWritten_ += bytesWritten;
+
+        if (socket_.FatalError())
         {
             log_fatal("result write error " << socket_.GetLastError());
             Initialize();
             return false;
         }
-        resultBytesWritten_ += bytesWritten;
-
-        if (bytesToSend < bytesWritten)
-            // not all of the data was written, need to wait until writable again
+        if (bytesWritten < bytesToSend)
+            // partial write -- the kernel send buffer is full. Stay in
+            // WRITE_RESPONSE state so the server's select loop calls us
+            // again when the socket becomes writable.
             return true;
     }
     connectionState_ = READ_HEADER;
